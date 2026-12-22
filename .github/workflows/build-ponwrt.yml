@@ -1657,8 +1657,10 @@ jobs:
             exit 0
           fi
 
-          # 固定 tag = 机型 + 分支；重编时更新同一个 Release，不新建版本
-          RELEASE_TAG=$(echo "${DEVICE_NAME}-${REPO_BRANCH}" | sed 's/[^a-zA-Z0-9._-]/-/g')
+          # 每次构建生成带时间戳的新 tag，Releases 页能直接看到新版本；
+          # 旧版本由 Remove old releases 步骤按 keep_latest=10 清理。
+          STAMP=$(printf '%s' "${FW_TS:-$(date +%Y-%m-%d_%H%M%S)}" | sed -E 's/[^a-zA-Z0-9._-]+/-/g')
+          RELEASE_TAG=$(echo "${DEVICE_NAME}-${REPO_BRANCH}-${STAMP}" | sed 's/[^a-zA-Z0-9._-]/-/g')
           echo "release_tag=${RELEASE_TAG}" >> "$GITHUB_OUTPUT"
 
           touch release.txt
@@ -1691,10 +1693,9 @@ jobs:
             echo ""
             echo "---"
             if [ -n "${FW_TS:-}" ]; then
-              echo "> 本 Release 为滚动发布页；追加了文件名时间戳，历史产物**不删除**，按时间戳区分新旧。"
-              echo "> 固件文件名尾部的 \`${FW_TS}\` 是本次编译时间，取时间戳最大的那份刷机即可。"
+              echo "> 本 Release 对应单次编译；固件文件名尾部的 \`${FW_TS}\` 即本次编译时间。"
             else
-              echo "> 本 Release 为滚动发布页，仅保留最新一次编译产物。"
+              echo "> 本 Release 对应单次编译。"
             fi
             echo "> 安装前请用 AN758x-Stock2UBI 备份原厂 flash，刷机后恢复 PON/校准数据。"
           } >> release.txt
