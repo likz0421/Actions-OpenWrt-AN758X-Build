@@ -233,7 +233,7 @@ if [ "$ADD_FTTR" = "true" ] && { [ "$FTTR_PROFILE" = "h3c_hm2004-du" ] || [ "$FT
   if [ "$FTTR_PROFILE" = "h3c_hm2004-du" ]; then
     [ "$ADD_FMCS" = "true" ]       && FTTR_FEED_PKGS="$FTTR_FEED_PKGS h3c-fmcs"
     [ "$ADD_FTTR_TOOLS" = "true" ] && FTTR_FEED_PKGS="$FTTR_FEED_PKGS $FTTR_TOOLS_SRC"
-    [ "$ADD_FMCS_FW" = "true" ]    && FTTR_FEED_PKGS="$FTTR_FEED_PKGS h3c-fmcs-firmware"
+    # h3c-fmcs-firmware 已从 LazuliKao/openwrt-fttr 移除，见下方单独下载块
   else
     # AN4475：下行 PON 由 SoC 内置 + fiberhome-fsl 驱动承担，不需要 H3C FPGA 比特流。
     [ "$ADD_FSL" = "true" ]        && FTTR_FEED_PKGS="$FTTR_FEED_PKGS fiberhome-fsl"
@@ -259,6 +259,21 @@ if [ "$ADD_FTTR" = "true" ] && { [ "$FTTR_PROFILE" = "h3c_hm2004-du" ] || [ "$FT
     cp -a "$FTTR_FEED_TMP/$p" "$PKG_DIR/$dst"
     echo "✅ 已拷贝: $p → $dst  (版本 $(grep -m1 '^PKG_VERSION' "$PKG_DIR/$dst/Makefile" 2>/dev/null | sed 's/PKG_VERSION:=//'))"
   done
+
+  # LazuliKao/openwrt-fttr 已移除 h3c-fmcs-firmware（TT_TOP.sbit 比特流），
+  # 但 HM2004-DU 的 kmod-h3c-fmcs 依赖它。改用 coolsnowwolf/packages 的同名包。
+  if [ "$ADD_FMCS_FW" = "true" ] && [ "$FTTR_PROFILE" = "h3c_hm2004-du" ]; then
+    FW_BASE="https://raw.githubusercontent.com/coolsnowwolf/packages/master/pon/h3c-fmcs-firmware"
+    FW_PKG_DIR="$PKG_DIR/h3c-fmcs-firmware"
+    mkdir -p "$FW_PKG_DIR/files"
+    curl -fsSL "$FW_BASE/Makefile" -o "$FW_PKG_DIR/Makefile" || {
+      echo "::error::h3c-fmcs-firmware Makefile 下载失败"; exit 1; }
+    curl -fsSL "$FW_BASE/files/FTTR_TOP.sbit" -o "$FW_PKG_DIR/files/FTTR_TOP.sbit" || {
+      echo "::error::FTTR_TOP.sbit 下载失败"; exit 1; }
+    [ -s "$FW_PKG_DIR/files/FTTR_TOP.sbit" ] || {
+      echo "::error::FTTR_TOP.sbit 为空"; exit 1; }
+    echo "✅ 已下载: h3c-fmcs-firmware → h3c-fmcs-firmware  ($(du -h "$FW_PKG_DIR/files/FTTR_TOP.sbit" | cut -f1), coolsnowwolf/packages)"
+  fi
   rm -rf "$FTTR_FEED_TMP"
 fi
 
